@@ -18,6 +18,8 @@ const forget = document.getElementById('forget')
 let target = null
 let microphoneRequired = false
 let refreshingMicrophones = false
+let keyringAvailable = false
+let sessionOnly = false
 let active = null
 let refreshGeneration = 0
 
@@ -93,16 +95,19 @@ async function showTarget(generation) {
   target = selected && response.configured ? response.target : null
   updateHold()
   const keyEntryAvailable = typeof response.configured === 'boolean'
-  const keyringUnavailable = response.keyringAvailable === false
+  keyringAvailable = response.keyringAvailable === true
+  sessionOnly = response.sessionOnly === true
   keyField.disabled = saveKey.disabled = !keyEntryAvailable
+  saveKey.textContent = keyringAvailable ? 'Save key' : 'Use for this session'
   forget.disabled = !response.configured
-  setup.hidden = !keyEntryAvailable && !keyringUnavailable
-  keyringNotice.hidden = !keyringUnavailable
-  keyringNotice.textContent = keyringUnavailable ? response.message : ''
+  setup.hidden = !keyEntryAvailable
+  keyringNotice.hidden = !keyEntryAvailable || (keyringAvailable && !sessionOnly)
+  keyringNotice.textContent = sessionOnly ? 'The active key stays in memory until Orca or the plugin restarts.'
+    : 'The system keychain is unavailable. Use the key for this session without saving it.'
   destination.textContent = selected && response.destination
     ? [response.destination.title, response.destination.detail].filter(Boolean).join(' · ')
-    : keyringUnavailable ? '' : setup.hidden ? response.message : 'Choose a chat to send to.'
-  if (response.configured === false || keyringUnavailable) setup.open = true
+    : response.message ?? 'Choose a chat to send to.'
+  if (keyEntryAvailable && (!response.configured || !keyringAvailable)) setup.open = true
 }
 
 async function browse(saved, generation = ++refreshGeneration) {
@@ -259,16 +264,26 @@ document.getElementById('key-form').addEventListener('submit', async event => {
   keyField.value = ''
   if (!value) return
   try {
-    await window.orca.host.call('secrets.set', { key: keyName, value })
-    status.textContent = 'API key saved.'
+    if (keyringAvailable) {
+      await window.orca.host.call('secrets.set', { key: keyName, value })
+      if (sessionOnly) await request('ptt.clearSessionKey')
+      status.textContent = 'API key saved.'
+    } else {
+      const result = await request('ptt.useSessionKey', { value })
+      if (!result.configured) throw Error()
+      status.textContent = 'API key set for this session.'
+    }
     await load()
   } catch {
-    status.textContent = 'Could not save the API key. Check your system keychain.'
+    status.textContent = keyringAvailable
+      ? 'Could not save the API key. Check your system keychain.'
+      : 'Could not set the session API key.'
   }
 })
 forget.addEventListener('click', async () => {
   try {
-    await window.orca.host.call('secrets.delete', { key: keyName })
+    if (sessionOnly) await request('ptt.clearSessionKey')
+    else await window.orca.host.call('secrets.delete', { key: keyName })
     status.textContent = 'API key removed.'
     await load()
   } catch {

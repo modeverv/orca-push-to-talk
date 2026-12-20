@@ -77,7 +77,8 @@ test('Windows uses only an audio device from the DirectShow device list', async 
 test('holding starts recording, and only one release sends the final transcript to the chosen chat', async t => {
   const qa = fixture(t)
   assert.deepEqual(await qa.info(), {
-    configured: true, target, destination: { title: 'Fixture chat', detail: 'Paired' }
+    configured: true, keyringAvailable: true, sessionOnly: false, target,
+    destination: { title: 'Fixture chat', detail: 'Paired' }
   })
   assert.deepEqual(await qa.press(), { recording: true })
   assert.deepEqual(qa.calls, ['start'])
@@ -86,6 +87,38 @@ test('holding starts recording, and only one release sends the final transcript 
   assert.deepEqual(result, { sent: true })
   assert.deepEqual(repeat, {})
   assert.deepEqual(qa.calls, ['start', 'finish', 'transcribe', { destination: target, text: phrase }])
+})
+
+test('a session key supports sending without reading or writing the keyring', async t => {
+  const handlers = new Map()
+  const calls = []
+  const run = { target, stop: new AbortController() }
+  const stop = registerPushToTalk({
+    host: { call: async name => {
+      calls.push(name)
+      assert.equal(name, 'secrets.protection')
+      return { status: 'unavailable' }
+    } },
+    panels: { handle: (name, handler) => handlers.set(name, handler) }
+  }, {
+    available: true, microphoneRequired: false,
+    getRun: () => run, describe: async () => ({ title: 'Fixture chat' }), verify: async () => true,
+    record: () => ({ finish: async () => Buffer.from('audio') }),
+    transcribe: async (_, key) => { assert.equal(key, 'session-test-key'); return phrase },
+    send: async () => {}
+  })
+  t.after(stop)
+  const { signal } = new AbortController()
+  const call = (name, data = {}) => handlers.get(name)(data, { signal })
+  assert.equal((await call('ptt.info')).configured, false)
+  assert.deepEqual(await call('ptt.useSessionKey', { value: ' session-test-key ' }), { configured: true })
+  assert.equal((await call('ptt.info')).sessionOnly, true)
+  assert.deepEqual(await call('ptt.press', { token, target }), { recording: true })
+  assert.deepEqual(await call('ptt.release', { token }), { sent: true })
+  await call('ptt.clearSessionKey')
+  assert.equal((await call('ptt.info')).configured, false)
+  assert.match((await call('ptt.press', { token, target })).message, /Enter an OpenAI API key/)
+  assert.ok(calls.length > 0)
 })
 
 test('a stale selection, an early release and a canceled hold never send', async t => {

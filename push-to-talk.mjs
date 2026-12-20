@@ -12,8 +12,16 @@ export function registerPushToTalk(orca, {
 }) {
   let take = null
   let devices = []
+  let sessionKey = null
 
-  async function getKey() {
+  async function keyringReady() {
+    const { status } = await orca.host.call('secrets.protection', {})
+    return status === 'os-keyring'
+  }
+
+  async function getKey(keyringAvailable) {
+    if (sessionKey) return sessionKey
+    if (!(keyringAvailable ?? await keyringReady())) return null
     const { value } = await orca.host.call('secrets.get', { key: secretKey })
     return typeof value === 'string' && value.trim() ? value.trim() : null
   }
@@ -45,19 +53,32 @@ export function registerPushToTalk(orca, {
 
   orca.panels?.handle('ptt.info', async (_, { signal }) => {
     if (!available) return { message: microphoneUnsupportedMessage }
-    const { status } = await orca.host.call('secrets.protection', {})
-    if (status !== 'os-keyring') {
-      return { keyringAvailable: false, message: 'Enable or unlock your system keychain to save an API key.' }
-    }
+    const keyringAvailable = await keyringReady()
     const run = getRun()
-    const configured = Boolean(await getKey())
-    if (!run) return { configured, message: 'Choose a chat to send to.' }
+    const keyStatus = {
+      keyringAvailable, configured: Boolean(await getKey(keyringAvailable)), sessionOnly: Boolean(sessionKey)
+    }
+    if (!run) return { ...keyStatus, message: 'Choose a chat to send to.' }
     const destination = await describe(run.target, signal)
-    if (!destination || getRun() !== run) return { configured, message: 'Choose an available chat.' }
+    if (!destination || getRun() !== run) return { ...keyStatus, message: 'Choose an available chat.' }
     return {
-      configured, destination,
+      ...keyStatus, destination,
       target: { id: run.target.id, environment: run.target.environment }
     }
+  })
+
+  orca.panels?.handle('ptt.useSessionKey', async ({ value }, { signal }) => {
+    signal.throwIfAborted()
+    const key = typeof value === 'string' ? value.trim() : ''
+    if (!available || !key) return { message: 'Enter an OpenAI API key.' }
+    sessionKey = key
+    return { configured: true }
+  })
+
+  orca.panels?.handle('ptt.clearSessionKey', async () => {
+    if (take && sessionKey) cancel(take)
+    sessionKey = null
+    return {}
   })
 
   orca.panels?.handle('ptt.press', async ({ token, target, device }, { signal }) => {
@@ -81,7 +102,7 @@ export function registerPushToTalk(orca, {
     capture.timer = setTimeout(() => cancel(capture), recordingLimit)
     try {
       capture.key = await getKey()
-      if (!capture.key) throw Error('Save an OpenAI API key first.')
+      if (!capture.key) throw Error('Enter an OpenAI API key first.')
       if (signal.aborted || !isCurrent(capture)) {
         cancel(capture)
         return { message: 'Recording canceled.' }
@@ -135,5 +156,6 @@ export function registerPushToTalk(orca, {
 
   return () => {
     if (take) cancel(take)
+    sessionKey = null
   }
 }
