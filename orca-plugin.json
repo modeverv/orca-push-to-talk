@@ -5,7 +5,7 @@
   "publisher": "modeverv",
   "name": "Push to Talk",
   "description": "Hold Space to record, then release to transcribe and send to a local or paired Orca chat.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": { "name": "modeverv", "url": "https://github.com/modeverv" },
   "repository": "https://github.com/modeverv/orca-push-to-talk",
   "license": "MIT",
