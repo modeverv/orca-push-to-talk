@@ -9,6 +9,7 @@ test('refreshing microphones leaves the selected chat and its connection alone',
   const calls = []
   const target = { id: 'chat-one', environment: 'local' }
   let devices = [{ id: 'cable', name: 'Virtual Cable' }]
+  let info = { configured: true, target, destination: { title: 'Test chat' } }
   class Option {
     constructor(text, value) {
       this.text = text
@@ -38,7 +39,7 @@ test('refreshing microphones leaves the selected chat and its connection alone',
       const responses = {
         'ptt.connections': { connections: [{ id: 'local', name: 'This computer' }], target },
         'ptt.sessions': { sessions: [{ id: 'chat-one', title: 'Test chat' }] },
-        'ptt.info': { configured: true, target, destination: { title: 'Test chat' } },
+        'ptt.info': info,
         'ptt.microphones': { required: true, devices }
       }
       return { output: responses[name] }
@@ -63,4 +64,21 @@ test('refreshing microphones leaves the selected chat and its connection alone',
   controls.get('microphone').value = 'usb'
   controls.get('microphone').change()
   assert.equal(controls.get('hold').disabled, false)
+
+  info = { keyringAvailable: false, message: 'Unlock the system keychain.' }
+  controls.get('refresh').click()
+  await setImmediate()
+  assert.equal(controls.get('setup').hidden, false)
+  assert.equal(controls.get('setup').open, true)
+  assert.equal(controls.get('api-key').disabled, true)
+  assert.equal(controls.get('save-key').disabled, true)
+  assert.equal(controls.get('keyring-notice').textContent, info.message)
+  assert.equal(controls.get('destination').textContent, '')
+
+  info = { configured: false, target, destination: { title: 'Test chat' } }
+  controls.get('refresh').click()
+  await setImmediate()
+  assert.equal(controls.get('api-key').disabled, false)
+  assert.equal(controls.get('save-key').disabled, false)
+  assert.equal(controls.get('keyring-notice').hidden, true)
 })

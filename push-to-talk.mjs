@@ -46,7 +46,9 @@ export function registerPushToTalk(orca, {
   orca.panels?.handle('ptt.info', async (_, { signal }) => {
     if (!available) return { message: microphoneUnsupportedMessage }
     const { status } = await orca.host.call('secrets.protection', {})
-    if (status !== 'os-keyring') return { message: 'The system keychain is unavailable.' }
+    if (status !== 'os-keyring') {
+      return { keyringAvailable: false, message: 'Enable or unlock your system keychain to save an API key.' }
+    }
     const run = getRun()
     const configured = Boolean(await getKey())
     if (!run) return { configured, message: 'Choose a chat to send to.' }

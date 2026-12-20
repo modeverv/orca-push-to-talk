@@ -55,9 +55,10 @@
     <details id="setup">
       <summary>OpenAI transcription</summary>
       <p><small>Recordings are sent to OpenAI for transcription. The API key is stored in the system keychain.</small></p>
+      <p id="keyring-notice" role="status" hidden></p>
       <form id="key-form">
-        <input id="api-key" type="password" aria-label="OpenAI API key" placeholder="OpenAI API key" required autocomplete="off">
-        <button type="submit">Save key</button>
+        <input id="api-key" type="password" aria-label="OpenAI API key" placeholder="OpenAI API key" required autocomplete="off" disabled>
+        <button id="save-key" type="submit" disabled>Save key</button>
       </form>
       <button id="forget" type="button" disabled>Remove key</button>
     </details>

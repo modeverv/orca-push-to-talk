@@ -14,6 +14,8 @@ Use `orca-ide` on Linux. Open **Push to Talk**, choose **Send to** and **Chat**,
 
 Push to Talk keeps its chat selection and API key in its own Orca storage. If you previously tested Push to Talk as part of Voice Exchange, enter the key again in this plugin.
 
+If **Save key** is disabled, enable or unlock your desktop keychain and press **Refresh chats**. On KDE the keychain is KDE Wallet.
+
 - **macOS:** Install FFmpeg and allow microphone access when macOS asks.
 - **Linux:** Install FFmpeg with PulseAudio input support and select the default microphone in your desktop sound settings. PipeWire can provide the PulseAudio interface through `pipewire-pulse`.
 - **Windows:** Install a native FFmpeg build with DirectShow input support. Choose the microphone by name in the Push to Talk panel, and allow microphone access for desktop apps in Windows settings. Use **Refresh microphones** after connecting or enabling a microphone.

@@ -12,6 +12,8 @@ const status = document.getElementById('status')
 const destination = document.getElementById('destination')
 const setup = document.getElementById('setup')
 const keyField = document.getElementById('api-key')
+const saveKey = document.getElementById('save-key')
+const keyringNotice = document.getElementById('keyring-notice')
 const forget = document.getElementById('forget')
 let target = null
 let microphoneRequired = false
@@ -67,6 +69,7 @@ async function load() {
   const generation = ++refreshGeneration
   target = null
   hold.disabled = true
+  keyField.disabled = saveKey.disabled = true
   connection.disabled = true
   chat.disabled = true
   try {
@@ -89,12 +92,17 @@ async function showTarget(generation) {
   const selected = response.target?.environment === connection.value && response.target?.id === chat.value
   target = selected && response.configured ? response.target : null
   updateHold()
+  const keyEntryAvailable = typeof response.configured === 'boolean'
+  const keyringUnavailable = response.keyringAvailable === false
+  keyField.disabled = saveKey.disabled = !keyEntryAvailable
   forget.disabled = !response.configured
-  setup.hidden = typeof response.configured !== 'boolean'
+  setup.hidden = !keyEntryAvailable && !keyringUnavailable
+  keyringNotice.hidden = !keyringUnavailable
+  keyringNotice.textContent = keyringUnavailable ? response.message : ''
   destination.textContent = selected && response.destination
     ? [response.destination.title, response.destination.detail].filter(Boolean).join(' · ')
-    : response.configured === undefined ? response.message : 'Choose a chat to send to.'
-  if (response.configured === false) setup.open = true
+    : keyringUnavailable ? '' : setup.hidden ? response.message : 'Choose a chat to send to.'
+  if (response.configured === false || keyringUnavailable) setup.open = true
 }
 
 async function browse(saved, generation = ++refreshGeneration) {
@@ -246,6 +254,7 @@ chat.addEventListener('change', () => void selectChat())
 microphone.addEventListener('change', updateHold)
 document.getElementById('key-form').addEventListener('submit', async event => {
   event.preventDefault()
+  if (keyField.disabled) return
   const value = keyField.value.trim()
   keyField.value = ''
   if (!value) return
