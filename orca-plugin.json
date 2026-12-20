@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "push-to-talk",
+  "publisher": "modeverv",
+  "name": "Push to Talk",
+  "description": "Hold Space to record, then release to transcribe and send to a local or paired Orca chat.",
+  "version": "0.1.0",
+  "author": { "name": "modeverv", "url": "https://github.com/modeverv" },
+  "repository": "https://github.com/modeverv/orca-push-to-talk",
+  "license": "MIT",
+  "engines": { "orca": ">=1.4.314" },
+  "main": "worker.mjs",
+  "capabilities": [{ "kind": "storage:own" }, { "kind": "secrets:own" }],
+  "contributes": {
+    "panels": [
+      { "id": "push-to-talk", "title": "Push to Talk", "icon": "play", "ui": "html", "entry": "push-to-talk.html" }
+    ]
+  }
+}
