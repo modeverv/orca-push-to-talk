@@ -25,7 +25,10 @@ async function callCli(args, signal) {
   // The native binary works from a desktop worker even when its launcher does not.
   const bundled = process.platform === 'win32' && env.LOCALAPPDATA &&
     join(env.LOCALAPPDATA, 'Programs', 'orca', 'resources', 'bin', 'orca.exe')
-  const command = env.ORCA_CLI_COMMAND || (bundled && existsSync(bundled) ? bundled : orcaCli)
+  const linuxShim = process.platform === 'linux' &&
+    join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'orca', 'linux-orca-cli-shim', 'orca-ide')
+  const native = [linuxShim, bundled].find(path => path && existsSync(path))
+  const command = env.ORCA_CLI_COMMAND || native || orcaCli
   const { stdout } = await exec(command, [...args, '--json'], {
     env, signal, timeout: 6500, maxBuffer: 16 * 1024 * 1024, windowsHide: true
   })
